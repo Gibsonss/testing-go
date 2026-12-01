@@ -8,7 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
-	"time"
+	"strings"
 
 	"github.com/Gibsonss/testing-go/internal/datacollector"
 )
@@ -21,26 +21,28 @@ var staticFiles embed.FS
 
 var templates = template.Must(template.ParseFS(templatesFS, "templates/*.html"))
 
-var macRegex = regexp.MustCompile("[a-fA-F0-9]{12}")
+var macRegex = regexp.MustCompile("^[a-fA-F0-9]{12}$")
 
-type Server struct{}
+type Server struct {
+	jsonurl string
+}
 
-func NewServerMux() (*http.ServeMux, error) {
+func NewServerMux(jsonurl string) (*http.ServeMux, error) {
 	sub, err := fs.Sub(staticFiles, "templates/static")
 	if err != nil {
 		return nil, err
 	}
 
-	server := Server{}
+	server := Server{jsonurl}
 	mux := http.NewServeMux()
 
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(sub)))
 
 	mux.HandleFunc("GET /{$}", server.HandleIndex)
 
-	mux.HandleFunc("POST /{$}", server.HandleSubmit)
+	mux.HandleFunc("GET /client/{mac}/{$}", server.HandleGetMacInfo)
 
-	mux.HandleFunc("GET /example/{$}", server.HandleExampleJson)
+	mux.HandleFunc("POST /{$}", server.HandleSubmit)
 
 	return mux, nil
 }
@@ -54,8 +56,15 @@ func (s *Server) HandleIndex(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) HandleSubmit(w http.ResponseWriter, r *http.Request) {
-	time.Sleep(time.Second)
+
 	macstring := r.FormValue("mac")
+	listOper := []string{"+", "-", ":", " ", ";"}
+	for _, o := range listOper {
+
+		macstring = strings.ReplaceAll(macstring, o, "")
+
+	}
+
 	if !macRegex.MatchString(macstring) {
 
 		http.Error(w, fmt.Sprintf("This, %s is not a valid mac address", macstring), http.StatusBadRequest)
@@ -63,11 +72,16 @@ func (s *Server) HandleSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	http.Redirect(w, r, fmt.Sprintf("/client/%s", macstring), http.StatusMovedPermanently)
-
 }
 
-func (s *Server) HandleExampleJson(w http.ResponseWriter, r *http.Request) {
-	exampleData, err := datacollector.FetchData(r.Context())
+func (s *Server) HandleGetMacInfo(w http.ResponseWriter, r *http.Request) {
+	mac := r.PathValue("mac")
+	if !macRegex.MatchString(mac) {
+
+		http.Error(w, fmt.Sprintf("This, %s is not a valid mac address", mac), http.StatusBadRequest)
+		return
+	}
+	exampleData, err := datacollector.FetchData(r.Context(), s.jsonurl)
 	if err != nil {
 		slog.Error("unable to fetch data", "error", err)
 		http.Error(w, err.Error(), http.StatusInternalServerError)

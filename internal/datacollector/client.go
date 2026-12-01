@@ -24,9 +24,9 @@ type ExampleData struct {
 	Slideshow ExampleSlideshow `json:"slideshow"`
 }
 
-func FetchData(ctx context.Context) (*ExampleData, error) {
+func FetchData(ctx context.Context, url string) (*ExampleData, error) {
 	client := http.Client{}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://httpbin.org/json", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
