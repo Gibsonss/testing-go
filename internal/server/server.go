@@ -6,6 +6,8 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+
+	"github.com/Gibsonss/testing-go/internal/datacollector"
 )
 
 //go:embed templates/*.html
@@ -29,15 +31,20 @@ func NewServerMux() (*http.ServeMux, error) {
 
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(sub)))
 
-	mux.HandleFunc("GET /name/{name}/{$}", server.HandleName)
+	mux.HandleFunc("GET /{$}", server.HandleIndex)
 
 	return mux, nil
 }
 
-func (s *Server) HandleName(w http.ResponseWriter, r *http.Request) {
-	viewModel := IndexView{Name: r.PathValue("name")}
+func (s *Server) HandleIndex(w http.ResponseWriter, r *http.Request) {
+	exampleData, err := datacollector.FetchData(r.Context())
+	if err != nil {
+		slog.Error("unable to fetch data", "error", err)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 
-	if err := templates.ExecuteTemplate(w, "index.html", viewModel); err != nil {
+	if err := templates.ExecuteTemplate(w, "exampledata.html", exampleData); err != nil {
 		slog.Error("unable to render index.html", "error", err)
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

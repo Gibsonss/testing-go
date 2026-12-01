@@ -1,0 +1,18 @@
+
+<html>
+    <head>
+        <title>SlideShow</title>
+        <link rel="stylesheet" href="/static/style.css"></link>
+    </head>
+    <body>
+        <h1>{{ .Slideshow.Title }}</h1>
+        <p>Autor: {{ .Slideshow.Author }}</p>
+        {{ range .Slideshow.Slides  }}
+        <h2>{{ .Title }} </h2>
+        <p>Type: {{ .Type }}</p>
+        {{ range .Items }}
+        <p>Item: {{ . }}</p>
+        {{ end }}
+        {{ end }}
+    </body>
+</html>
